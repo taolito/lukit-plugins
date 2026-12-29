@@ -1,0 +1,196 @@
+name: Release Plugin & Sync Lukit Store
+
+on:
+  push:
+    tags:
+      - "*-v*"
+  workflow_dispatch:
+    inputs:
+      plugin_id:
+        description: "Plugin ID to release (e.g. calculator)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build, Pack & GitHub Release
+    runs-on: ubuntu-latest
+    outputs:
+      plugin_id: ${{ steps.meta.outputs.plugin_id }}
+      version: ${{ steps.meta.outputs.version }}
+      category: ${{ steps.meta.outputs.category }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Resolve plugin metadata from tag or input
+        id: meta
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            PLUGIN_ID="${{ inputs.plugin_id }}"
+            VERSION=$(node -e "console.log(JSON.parse(require('fs').readFileSync('plugins/${PLUGIN_ID}/manifest.json','utf8')).version)")
+            TAG_NAME="${PLUGIN_ID}-v${VERSION}"
+          else
+            TAG_NAME="${GITHUB_REF_NAME}"
+            if [[ ! "$TAG_NAME" =~ ^([a-z0-9-]+)-v([0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?)$ ]]; then
+              echo "::error::Tag 必须符合 <plugin-id>-v<semver> 格式: $TAG_NAME"
+              exit 1
+            fi
+            PLUGIN_ID="${BASH_REMATCH[1]}"
+            VERSION="${BASH_REMATCH[2]}"
+          fi
+          if [[ ! -d "plugins/${PLUGIN_ID}" ]]; then
+            echo "::error::插件目录不存在: plugins/${PLUGIN_ID}"
+            exit 1
+          fi
+          MAN_VER=$(node -e "console.log(JSON.parse(require('fs').readFileSync('plugins/${PLUGIN_ID}/manifest.json','utf8')).version)")
+          PKG_VER=$(node -e "console.log(JSON.parse(require('fs').readFileSync('plugins/${PLUGIN_ID}/package.json','utf8')).version)")
+          if [[ "$MAN_VER" != "$VERSION" || "$PKG_VER" != "$VERSION" ]]; then
+            echo "::error::版本不一致: tag=${VERSION}, manifest=${MAN_VER}, package=${PKG_VER}"
+            exit 1
+          fi
+          CATEGORY=$(node -e "console.log(JSON.parse(require('fs').readFileSync('plugins/${PLUGIN_ID}/manifest.json','utf8')).category || 'productivity')")
+          echo "plugin_id=$PLUGIN_ID" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag_name=$TAG_NAME" >> "$GITHUB_OUTPUT"
+          echo "category=$CATEGORY" >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate, typecheck, build, and pack single plugin
+        run: |
+          node scripts/validate.mjs "${{ steps.meta.outputs.plugin_id }}"
+          npm run pack -- "${{ steps.meta.outputs.plugin_id }}"
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
+          PLUGIN_ID: ${{ steps.meta.outputs.plugin_id }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          ZIP_PATH="release/${PLUGIN_ID}-v${VERSION}.zip"
+          SHA256=$(sha256sum "$ZIP_PATH" | awk '{print $1}')
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" "$ZIP_PATH" --clobber
+          else
+            gh release create "$TAG_NAME" "$ZIP_PATH" \
+              --title "${PLUGIN_ID} v${VERSION}" \
+              --notes "SHA-256: \`${SHA256}\`"
+          fi
+
+  sync-store:
+    name: Trigger or Register in taolito/lukit-store
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sync or open PR in taolito/lukit-store
+        env:
+          LUKIT_STORE_TOKEN: ${{ secrets.LUKIT_STORE_TOKEN }}
+          STORE_REPO: taolito/lukit-store
+          PLUGIN_ID: ${{ needs.release.outputs.plugin_id }}
+          PLUGIN_REPO: ${{ github.repository }}
+          PLUGIN_CATEGORY: ${{ needs.release.outputs.category }}
+        run: |
+          node - << 'EOF'
+          const token = (process.env.LUKIT_STORE_TOKEN || "").trim();
+          const storeRepo = process.env.STORE_REPO || "taolito/lukit-store";
+          const pluginId = (process.env.PLUGIN_ID || "").trim();
+          const pluginRepo = (process.env.PLUGIN_REPO || "").trim();
+          const category = (process.env.PLUGIN_CATEGORY || "productivity").trim();
+          if (!token) {
+            console.log("未配置 LUKIT_STORE_TOKEN，跳过触发商店同步。");
+            process.exit(0);
+          }
+          const headers = {
+            Authorization: `Bearer ${token}`,
+            Accept: "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "lukit-plugins-release",
+          };
+          async function gh(apiPath, init = {}) {
+            const res = await fetch(`https://api.github.com${apiPath}`, {
+              ...init,
+              headers: { ...headers, ...(init.headers || {}) },
+            });
+            const text = await res.text();
+            let data = null;
+            try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+            return { ok: res.ok, status: res.status, data };
+          }
+          async function main() {
+            const regRes = await gh(`/repos/${storeRepo}/contents/registry.json?ref=main`);
+            if (!regRes.ok) throw new Error(`读取 registry.json 失败: HTTP ${regRes.status}`);
+            const parsed = JSON.parse(Buffer.from(regRes.data.content, "base64").toString("utf8"));
+            const list = Array.isArray(parsed.plugins) ? parsed.plugins : [];
+            // 单仓多插件：只按 id 判重，不凭 repo 判重
+            const existing = list.find((item) => item && String(item.id || "").toLowerCase() === pluginId.toLowerCase());
+            if (existing) {
+              console.log(`插件 ${pluginId} 已注册，触发 sync-store.yml`);
+              await gh(`/repos/${storeRepo}/actions/workflows/sync-store.yml/dispatches`, {
+                method: "POST",
+                body: JSON.stringify({ ref: "main" }),
+              });
+              return;
+            }
+            const branchName = `register-plugin/${pluginId}`;
+            const storeInfo = await gh(`/repos/${storeRepo}`);
+            const defaultBranch = storeInfo.data.default_branch || "main";
+            const mainRef = await gh(`/repos/${storeRepo}/git/ref/heads/${defaultBranch}`);
+            const baseSha = mainRef.data.object.sha;
+            const existingBranch = await gh(`/repos/${storeRepo}/git/ref/heads/${branchName}`);
+            if (existingBranch.ok) {
+              await gh(`/repos/${storeRepo}/git/refs/heads/${branchName}`, {
+                method: "PATCH",
+                body: JSON.stringify({ sha: baseSha, force: true }),
+              });
+            } else {
+              await gh(`/repos/${storeRepo}/git/refs`, {
+                method: "POST",
+                body: JSON.stringify({ ref: `refs/heads/${branchName}`, sha: baseSha }),
+              });
+            }
+            const entry = {
+              id: pluginId,
+              repo: pluginRepo,
+              path: `plugins/${pluginId}`,
+              tagPrefix: `${pluginId}-v`,
+              assetPattern: `${pluginId}-v*.zip`,
+              category,
+            };
+            const nextDoc = { ...parsed, plugins: [...list, entry] };
+            const branchFile = await gh(`/repos/${storeRepo}/contents/registry.json?ref=${branchName}`);
+            await gh(`/repos/${storeRepo}/contents/registry.json`, {
+              method: "PUT",
+              body: JSON.stringify({
+                message: `feat(registry): register plugin ${pluginId}`,
+                content: Buffer.from(`${JSON.stringify(nextDoc, null, 2)}\n`, "utf8").toString("base64"),
+                sha: branchFile.ok ? branchFile.data.sha : regRes.data.sha,
+                branch: branchName,
+              }),
+            });
+            const prRes = await gh(`/repos/${storeRepo}/pulls`, {
+              method: "POST",
+              body: JSON.stringify({
+                title: `feat(registry): register plugin ${pluginId}`,
+                head: branchName,
+                base: defaultBranch,
+                body: `自动注册单仓插件 **${pluginId}**\n\n\`\`\`json\n${JSON.stringify(entry, null, 2)}\n\`\`\``,
+              }),
+            });
+            if (!prRes.ok) throw new Error(`创建 PR 失败: HTTP ${prRes.status}`);
+            console.log(`PR 已创建: ${prRes.data.html_url}`);
+          }
+          main().catch((err) => { console.error(err); process.exit(1); });
+          EOF

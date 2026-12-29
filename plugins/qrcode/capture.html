@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-resolved-theme="dark" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>截图解析二维码</title>
+</head>
+<body>
+  <div class="mask" id="maskTop"></div>
+  <div class="mask" id="maskBottom"></div>
+  <div class="mask" id="maskLeft"></div>
+  <div class="mask" id="maskRight"></div>
+  <div class="sel-box" id="selBox"><span class="dim-badge" id="dimBadge">0 × 0</span></div>
+  <div class="hud" id="hud">
+    <span class="hud-dot"></span>
+    <span>框选二维码区域</span>
+    <button type="button" class="cancel-btn" id="cancelBtn">取消</button>
+  </div>
+
+  <script src="./vendor/jsQR.min.js"></script>
+  <script type="module" src="/src/capture.ts"></script>
+</body>
+</html>

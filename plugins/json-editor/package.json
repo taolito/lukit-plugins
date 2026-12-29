@@ -1,0 +1,17 @@
+{
+  "name": "@lukit-plugins/json-editor",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "description": "Fluent 2 柔雾风格的 JSON / JSON5 编辑器与序列化工具，支持 Java toString 转 JSON、源码折叠、压缩复制、转义复制、去转义、移除注释、路径提取与树形浏览。",
+  "scripts": {
+    "dev": "node ../../scripts/dev.mjs json-editor",
+    "build": "node ../../scripts/build.mjs json-editor",
+    "pack": "node ../../scripts/pack.mjs json-editor",
+    "validate": "node ../../scripts/validate.mjs json-editor"
+  },
+  "dependencies": {
+    "@taolito/lukit-plugin-sdk": "0.2.57"
+  },
+  "license": "MIT"
+}

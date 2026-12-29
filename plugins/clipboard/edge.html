@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-resolved-theme="dark" data-material="mica">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>剪切板 · 独立边缘界面</title>
+</head>
+<body class="mode-edge">
+  <div class="app-shell">
+    <!-- Clean Edge Drawer Header -->
+    <div class="edge-header">
+      <div class="edge-title-wrap">
+        <span class="edge-dot"></span>
+        <span id="edgeTitle" class="edge-title">右侧便签贴</span>
+        <span id="edgeShortcutBadge" class="kbd-pill hidden"></span>
+      </div>
+      <div class="toolbar-group">
+        <button id="btnPinEdge" class="icon-btn" title="钉住独立窗口"></button>
+        <button id="btnClearEdge" class="icon-btn" title="清空剪贴板"></button>
+        <button id="btnEdgeSettings" class="icon-btn" title="设置"></button>
+        <button id="btnEdgeToMain" class="icon-btn" title="展开到主界面"></button>
+        <button id="btnCloseEdge" class="icon-btn" title="关闭 (Esc)"></button>
+      </div>
+    </div>
+
+    <!-- Search + Type Color Filter Strip -->
+    <div class="edge-search-bar">
+      <input id="edgeSearchInput" class="edge-search-input" type="text" placeholder="快速过滤便签..." />
+      <div id="edgeTypeFilters" class="color-dots"></div>
+    </div>
+
+    <!-- Adaptive Sticky Notes Container -->
+    <div id="edgeNotesList" class="notes-vertical soft-scroll"></div>
+  </div>
+
+  <script type="module" src="/src/edge.ts"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "@lukit-plugins/calculator",
+  "version": "0.2.3",
+  "private": true,
+  "type": "module",
+  "description": "Fluent 2 多行算式计算器，支持实时预览、Ctrl/Shift 多选求和，以及分隔数字一键转算式求和/求平均。",
+  "scripts": {
+    "dev": "node ../../scripts/dev.mjs calculator",
+    "build": "node ../../scripts/build.mjs calculator",
+    "pack": "node ../../scripts/pack.mjs calculator",
+    "validate": "node ../../scripts/validate.mjs calculator"
+  },
+  "dependencies": {
+    "@taolito/lukit-plugin-sdk": "0.2.57"
+  },
+  "license": "MIT"
+}

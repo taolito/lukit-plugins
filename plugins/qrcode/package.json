@@ -1,0 +1,17 @@
+{
+  "name": "@lukit-plugins/qrcode",
+  "version": "0.1.7",
+  "private": true,
+  "type": "module",
+  "description": "二维码与文本双向转换，支持链接与原图文件匹配、点击选图及多屏框选截图解析",
+  "scripts": {
+    "dev": "node ../../scripts/dev.mjs qrcode",
+    "build": "node ../../scripts/build.mjs qrcode",
+    "pack": "node ../../scripts/pack.mjs qrcode",
+    "validate": "node ../../scripts/validate.mjs qrcode"
+  },
+  "dependencies": {
+    "@taolito/lukit-plugin-sdk": "0.2.57"
+  },
+  "license": "MIT"
+}

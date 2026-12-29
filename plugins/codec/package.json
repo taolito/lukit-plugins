@@ -1,0 +1,17 @@
+{
+  "name": "@lukit-plugins/codec",
+  "version": "0.2.2",
+  "private": true,
+  "type": "module",
+  "description": "互联网主流编解码、JWT 验签/签发、原生哈希摘要、流式压缩与链式管道工具",
+  "scripts": {
+    "dev": "node ../../scripts/dev.mjs codec",
+    "build": "node ../../scripts/build.mjs codec",
+    "pack": "node ../../scripts/pack.mjs codec",
+    "validate": "node ../../scripts/validate.mjs codec"
+  },
+  "dependencies": {
+    "@taolito/lukit-plugin-sdk": "0.2.57"
+  },
+  "license": "MIT"
+}

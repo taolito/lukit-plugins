@@ -1,0 +1,111 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: transparent;
+  user-select: none;
+  cursor: crosshair;
+  font-family: var(--font-sans);
+}
+
+body.is-capturing * {
+  visibility: hidden !important;
+  opacity: 0 !important;
+}
+
+.mask {
+  position: fixed;
+  background: rgba(8, 12, 20, 0.38);
+  pointer-events: none;
+  will-change: transform, width, height;
+}
+
+#maskTop {
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+}
+
+#maskBottom, #maskLeft, #maskRight {
+  display: none;
+}
+
+.sel-box {
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: none;
+  border: 1.5px solid var(--accent);
+  background: transparent;
+  pointer-events: none;
+  z-index: 10;
+  will-change: transform, width, height;
+}
+
+.sel-box.is-visible {
+  display: block;
+}
+
+.dim-badge {
+  position: absolute;
+  top: -26px;
+  left: 0;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(32, 33, 37, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #F3F5F8;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hud {
+  position: fixed;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px 7px 14px;
+  border-radius: var(--r-card);
+  background: rgba(32, 33, 37, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+  color: #F3F5F8;
+  font-size: 12.5px;
+  cursor: default;
+}
+
+.hud-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.cancel-btn {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--r-seg);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.06);
+  color: #F3F5F8;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.cancel-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
