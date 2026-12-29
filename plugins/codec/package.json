@@ -1,6 +1,6 @@
 {
   "name": "@lukit-plugins/codec",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "private": true,
   "type": "module",
   "description": "互联网主流编解码、JWT 验签/签发、原生哈希摘要、流式压缩与链式管道工具",
