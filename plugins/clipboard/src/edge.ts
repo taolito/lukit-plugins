@@ -18,7 +18,6 @@ import {
   bindSafeListInteractions,
   buildEdgeWindowSpec,
   classifyItem,
-  computeEdgeLogicalBounds,
   computeListSignature,
   copyItemToClipboard,
   createPinnedOrderController,
@@ -95,26 +94,6 @@ function hydrateIcons(): void {
 
 function applyColors(): void {
   applyTypeColorVars(state.settings.typeColors, state.resolvedTheme);
-}
-
-async function ensureProperEdgeBounds(direction: EdgeDirection): Promise<void> {
-  try {
-    const target = computeEdgeLogicalBounds(direction);
-    const dw = Math.abs((window.innerWidth || 0) - target.width);
-    const dh = Math.abs((window.innerHeight || 0) - target.height);
-    const dx = typeof window.screenX === "number" ? Math.abs(window.screenX - target.x) : 999;
-    if (dw > 8 || dh > 8 || dx > 16) {
-      await lukit.window.setBounds({
-        label,
-        x: target.x,
-        y: target.y,
-        width: target.width,
-        height: target.height,
-      });
-    }
-  } catch {
-    // ignore
-  }
 }
 
 function computeFilteredItems(): ClipboardHistoryItem[] {
@@ -498,6 +477,20 @@ bindLukitTheme(lukit, ({ resolvedTheme }) => {
   applyColors();
 });
 
+let lastSyncedLayoutKey = "";
+
+async function syncEdgeLayoutIfNeeded(): Promise<void> {
+  const spec = buildEdgeWindowSpec(state.settings.edgeDirection, state.drawerPinned);
+  const key = `${spec.anchor}:${spec.offsetY ?? 0}:${spec.hideOnBlur ? 1 : 0}`;
+  if (key === lastSyncedLayoutKey) return;
+  lastSyncedLayoutKey = key;
+  try {
+    await lukit.window.setLayout(spec);
+  } catch {
+    // ignore
+  }
+}
+
 lukit.onLifecycle(({ state: lifeState, pinned }) => {
   if (typeof pinned === "boolean") {
     state.drawerPinned = pinned;
@@ -507,7 +500,7 @@ lukit.onLifecycle(({ state: lifeState, pinned }) => {
     orderCtrl.reset();
   } else if (lifeState === "shown") {
     orderCtrl.reset();
-    void refreshAll(true).then(() => ensureProperEdgeBounds(state.settings.edgeDirection));
+    void refreshAll(true).then(() => syncEdgeLayoutIfNeeded());
   }
 });
 
@@ -526,9 +519,8 @@ async function init(): Promise<void> {
   hydrateIcons();
   state.resolvedTheme = resolveThemeMode(document.documentElement.getAttribute("data-resolved-theme"));
   await refreshAll(true);
-  await ensureProperEdgeBounds(state.settings.edgeDirection);
-  requestAnimationFrame(() => void ensureProperEdgeBounds(state.settings.edgeDirection));
-  searchInput.focus();
+  await syncEdgeLayoutIfNeeded();
+  // 不主动抢占焦点，保持用户原输入光标以便直接粘贴输入；点击搜索框时仍可正常过滤
 }
 
 void init();

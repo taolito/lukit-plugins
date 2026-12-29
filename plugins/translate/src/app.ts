@@ -234,13 +234,9 @@ export function mountApp(
                     <button type="button" class="card-btn" data-action="speak" data-provider="${escapeAttr(run.providerId)}" title="朗读译文" aria-label="朗读译文">
                       ${icon("volume2", 13)}
                     </button>
-                    <button type="button" class="card-btn${isCopied ? " is-copied" : ""}" data-action="copy" data-provider="${escapeAttr(run.providerId)}" title="复制译文">
+                    <button type="button" class="card-btn primary${isCopied ? " is-copied" : ""}" data-action="copy" data-provider="${escapeAttr(run.providerId)}" title="复制译文">
                       ${icon(isCopied ? "check" : "copy", 13)}
                       <span>${isCopied ? "已复制" : "复制"}</span>
-                    </button>
-                    <button type="button" class="card-btn primary" data-action="paste" data-provider="${escapeAttr(run.providerId)}" title="关闭窗口并粘贴到当前应用">
-                      ${icon("cornerDownLeft", 13)}
-                      <span>粘贴</span>
                     </button>
                   </div>
                 `
@@ -480,14 +476,6 @@ export function mountApp(
     }, 1400);
   };
 
-  const handlePasteToActive = async (text: string) => {
-    try {
-      await lukit.window.hideAndPaste({ text });
-    } catch {
-      await handleCopy(text, "paste");
-    }
-  };
-
   const handleSpeak = (text: string, langCode: string) => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
@@ -561,8 +549,6 @@ export function mountApp(
       handleSpeak(run.result.text, getDirection().targetLang);
     } else if (action === "copy") {
       void handleCopy(run.result.text, run.providerId);
-    } else if (action === "paste") {
-      void handlePasteToActive(run.result.text);
     }
   };
 

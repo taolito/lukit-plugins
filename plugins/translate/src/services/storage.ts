@@ -101,19 +101,54 @@ export const DEFAULT_SETTINGS: TranslateSettings = {
 
 export const LOCAL_STORAGE_KEY = "lukit-plugin-translate:settings:v1";
 
-/** 参与宿主 AES-256-GCM 同步加密的敏感密钥字段路径 */
+/**
+ * 标记已通过叶子键名 SECRET_FIELDS 写入过宿主加密同步；
+ * 旧版（传入 credentials.xxx.yyy 点号路径导致明文落盘）加载时会自动触发一次重新加密迁移。
+ */
+const SECRET_SCHEMA_VERSION = 2;
+
+/**
+ * 参与宿主 AES-256-GCM 同步加密的敏感密钥字段名（叶子键名）。
+ * 注意：Lukit 宿主 crypto.rs::encrypt_marked_secrets_for_plugin 按 JSON 对象叶子键名匹配（f == k），
+ * 传入带点号的路径会导致无法匹配加密。上述 6 个键名在 TranslateSettings 中均为纯密钥字段，无非敏感同名冲突。
+ */
 const SECRET_FIELDS = [
-  "credentials.baidu.secretKey",
-  "credentials.youdao.appSecret",
-  "credentials.tencent.secretKey",
-  "credentials.aliyun.accessKeySecret",
-  "credentials.volcengine.secretAccessKey",
-  "credentials.caiyun.token",
-  "credentials.deepl.apiKey",
-  "credentials.azure.apiKey",
-  "credentials.deepseek.apiKey",
-  "credentials.openai.apiKey",
+  "secretKey",
+  "appSecret",
+  "accessKeySecret",
+  "secretAccessKey",
+  "token",
+  "apiKey",
 ];
+
+const SECRET_FIELD_SET: ReadonlySet<string> = new Set(SECRET_FIELDS);
+
+function stripSecrets(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(stripSecrets);
+  }
+  if (!isRecord(value)) {
+    return value;
+  }
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (SECRET_FIELD_SET.has(k)) continue;
+    out[k] = stripSecrets(v);
+  }
+  return out;
+}
+
+function hasAnySecretValue(creds: ProviderCredentials): boolean {
+  for (const section of Object.values(creds)) {
+    if (!isRecord(section)) continue;
+    for (const [k, v] of Object.entries(section)) {
+      if (SECRET_FIELD_SET.has(k) && typeof v === "string" && v.trim().length > 0) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -336,8 +371,11 @@ function mergeSettings(raw: unknown): TranslateSettings {
   };
 }
 
-function serializeSettings(settings: TranslateSettings): Record<string, unknown> {
-  return {
+function serializeSettings(
+  settings: TranslateSettings,
+  includeSecretSchema = false
+): Record<string, unknown> {
+  const base: Record<string, unknown> = {
     nativeLang: settings.nativeLang,
     targetLang: settings.targetLang,
     enabledProviders: [...settings.enabledProviders],
@@ -345,18 +383,29 @@ function serializeSettings(settings: TranslateSettings): Record<string, unknown>
     autoCopyFirst: settings.autoCopyFirst,
     credentials: structuredClone(settings.credentials),
   };
+  if (includeSecretSchema) {
+    base.secretSchemaVersion = SECRET_SCHEMA_VERSION;
+  }
+  return base;
 }
 
 export async function loadSettings(lukit: LukitClient): Promise<TranslateSettings> {
-  // 优先读取宿主同步加密存储（sync-data.json）
+  // 优先读取宿主同步加密存储（sync-data.json，由宿主自动解密 lukit:enc:v2: 密钥）
   try {
     const syncData = await lukit.sync.read();
-    if (syncData && Object.keys(syncData).length > 0) {
+    if (isRecord(syncData) && Object.keys(syncData).length > 0) {
       const merged = mergeSettings(syncData);
-      try {
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(merged));
-      } catch {
-        // ignore storage quota errors
+      const alreadyMigrated = syncData.secretSchemaVersion === SECRET_SCHEMA_VERSION;
+      if (!alreadyMigrated && hasAnySecretValue(merged.credentials)) {
+        // 旧版 sync-data.json 可能以明文保存了 SK，加载时立即按叶子键名重加密写回并清理本地明文缓存
+        await saveSettings(lukit, merged);
+      } else {
+        try {
+          // 本地缓存仅保存非敏感字段，避免明文 SK 落入 localStorage
+          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(stripSecrets(serializeSettings(merged))));
+        } catch {
+          // ignore storage quota errors
+        }
       }
       return merged;
     }
@@ -364,10 +413,15 @@ export async function loadSettings(lukit: LukitClient): Promise<TranslateSetting
     // 降级到 fs.read
   }
 
+  // 兼容旧版本迁移：若旧版配置保存在 data.json 或 localStorage，读取后立即迁入宿主加密 sync-data.json 并清理明文
   try {
     const fsData = await lukit.fs.read();
     if (fsData && Object.keys(fsData).length > 0) {
-      return mergeSettings(fsData);
+      const merged = mergeSettings(fsData);
+      if (hasAnySecretValue(merged.credentials)) {
+        await saveSettings(lukit, merged);
+      }
+      return merged;
     }
   } catch {
     // 降级到 localStorage（浏览器预览模式）
@@ -377,7 +431,11 @@ export async function loadSettings(lukit: LukitClient): Promise<TranslateSetting
     const cached = localStorage.getItem(LOCAL_STORAGE_KEY);
     if (cached) {
       const parsed: unknown = JSON.parse(cached);
-      return mergeSettings(parsed);
+      const merged = mergeSettings(parsed);
+      if (hasAnySecretValue(merged.credentials)) {
+        await saveSettings(lukit, merged);
+      }
+      return merged;
     }
   } catch {
     // ignore
@@ -392,23 +450,42 @@ export function saveSettings(
   lukit: LukitClient,
   settings: TranslateSettings
 ): Promise<void> {
-  const payload = serializeSettings(settings);
-  try {
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(payload));
-  } catch {
-    // ignore
-  }
+  const payload = serializeSettings(settings, true);
+  const sanitized = stripSecrets(payload);
 
   const run = async () => {
+    let syncOk = false;
     try {
-      await lukit.sync.write(payload, SECRET_FIELDS);
+      const res = await lukit.sync.write(payload, SECRET_FIELDS);
+      syncOk = true;
+      // 若此时宿主尚未开启加密（encrypted: false），清除 schema 标记以便开启加密后下次加载自动重加密
+      if (isRecord(res) && res.encrypted === false && hasAnySecretValue(settings.credentials)) {
+        const unmarked = serializeSettings(settings, false);
+        await lukit.sync.write(unmarked, SECRET_FIELDS).catch(() => {});
+      }
     } catch {
-      // ignore and still write fs fallback
+      syncOk = false;
     }
-    try {
-      await lukit.fs.write(payload);
-    } catch {
-      // ignore in standalone web preview
+
+    if (syncOk) {
+      // sync.write 已成功（SK 交由宿主 AES-256-GCM 加密托管），本地 fs 与 localStorage 不再存明文密钥
+      try {
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(sanitized));
+      } catch {
+        // ignore
+      }
+      try {
+        await lukit.fs.write(isRecord(sanitized) ? sanitized : {});
+      } catch {
+        // ignore
+      }
+    } else {
+      // 浏览器独立预览模式降级：仅写入 localStorage
+      try {
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(payload));
+      } catch {
+        // ignore
+      }
     }
   };
 

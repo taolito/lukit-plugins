@@ -747,10 +747,12 @@ html[data-precision="ns"] .datetime-value.fluent-text-input {
   position: relative;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   height: 46px;
   width: 100%;
   min-width: 0;
-  padding: 0 14px;
+  padding: 0 8px 0 13px;
   border-radius: 7px;
   border: 1px solid var(--result-border);
   background: var(--result-bg);
@@ -763,6 +765,10 @@ html[data-precision="ns"] .datetime-value.fluent-text-input {
     border-color 140ms ease,
     box-shadow 140ms ease,
     transform 80ms ease;
+}
+
+.copy-box.is-copied {
+  border-color: var(--accent);
 }
 
 .copy-box:hover:not(.is-empty):not(.is-error) {
@@ -807,34 +813,60 @@ html[data-precision="ns"] .datetime-value.fluent-text-input {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
-/* Hover / Focus Micro-Pill */
-.copy-pill {
-  position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%) translateX(4px);
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-family: var(--font-ui);
-  font-size: 12px;
+.val-main {
   font-weight: 500;
-  letter-spacing: 0;
-  color: var(--accent);
-  background: var(--flyout-bg);
-  border: 1px solid var(--result-border-hover);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 140ms ease, transform 140ms ease;
+  color: var(--text-primary);
 }
 
-.copy-box:not(.is-empty):not(.is-error):hover .copy-pill,
-.copy-box:not(.is-empty):not(.is-error):focus-visible .copy-pill {
-  opacity: 1;
-  transform: translateY(-50%) translateX(0);
+.val-sub {
+  font-size: inherit;
+  font-weight: 400;
+  color: var(--text-tertiary);
+  opacity: 0.56;
+}
+
+/* Dedicated primary precision copy button (毫秒时间戳 / 年月日 时分秒) */
+.copy-primary-btn {
+  appearance: none;
+  flex-shrink: 0;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--control-border);
+  background: var(--control-bg);
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.copy-primary-btn[hidden] {
+  display: none;
+}
+
+.copy-primary-btn:hover {
+  background: var(--accent-soft-bg);
+  border-color: transparent;
+  color: var(--accent);
+}
+
+.copy-primary-btn.is-copied {
+  background: var(--accent-soft-bg);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.copy-primary-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 /* ==========================================================================

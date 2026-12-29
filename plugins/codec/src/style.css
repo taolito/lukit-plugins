@@ -33,7 +33,7 @@ html, body {
   overflow: hidden;
   font-family: var(--font-sans);
   color: var(--text-primary);
-  background: transparent;
+  background: var(--window-bg);
   -webkit-font-smoothing: antialiased;
 }
 

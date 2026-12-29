@@ -52,6 +52,7 @@
         "width": 356,
         "heightPercent": 86,
         "anchor": "right",
+        "offsetY": 24,
         "margin": 12,
         "transparent": true,
         "alwaysOnTop": true,
@@ -61,7 +62,8 @@
         "resizable": false,
         "skipTaskbar": true,
         "reusable": true,
-        "shadow": false
+        "shadow": false,
+        "focus": false
       },
       "shortcut": {
         "allow": true

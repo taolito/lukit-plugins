@@ -1,5 +1,5 @@
 :root {
-  --surface-bg: transparent;
+  --surface-bg: var(--window-bg);
   --accent-hover: #7ED0FA;
   --warn: var(--warn-text);
   --warn-soft: var(--warn-bg);

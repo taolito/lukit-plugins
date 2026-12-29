@@ -21,9 +21,12 @@ import {
   parseDateTimeString,
   rescaleDateTimeString,
   rescaleTimestampString,
+  splitDateTimeDisplay,
+  splitTimestampDisplay,
   timestampBigIntToParts,
   wallClockToEpochSec,
   type ConversionResult,
+  type SplitDisplayValue,
   type TimeUnit,
   type TimeZoneOption,
   type ZonedParts,
@@ -111,14 +114,17 @@ const el = {
   fillAboveBtn: byId<HTMLButtonElement>("fillAboveBtn"),
   nowTimestampBox: byId<HTMLElement>("nowTimestampBox"),
   nowTimestampValue: byId<HTMLElement>("nowTimestampValue"),
+  copyNowTsMsBtn: byId<HTMLButtonElement>("copyNowTsMsBtn"),
   nowDatetimeBox: byId<HTMLElement>("nowDatetimeBox"),
   nowDatetimeValue: byId<HTMLElement>("nowDatetimeValue"),
+  copyNowDtSecBtn: byId<HTMLButtonElement>("copyNowDtSecBtn"),
 
   tsInputBox: byId<HTMLElement>("tsInputBox"),
   tsInput: byId<HTMLInputElement>("tsInput"),
   clearTsBtn: byId<HTMLButtonElement>("clearTsBtn"),
   tsToDtResultBox: byId<HTMLElement>("tsToDtResultBox"),
   tsToDtResultValue: byId<HTMLElement>("tsToDtResultValue"),
+  copyTsToDtSecBtn: byId<HTMLButtonElement>("copyTsToDtSecBtn"),
 
   dtInputBox: byId<HTMLElement>("dtInputBox"),
   dtInput: byId<HTMLInputElement>("dtInput"),
@@ -126,6 +132,7 @@ const el = {
   dtPickerTrigger: byId<HTMLButtonElement>("dtPickerTrigger"),
   dtToTsResultBox: byId<HTMLElement>("dtToTsResultBox"),
   dtToTsResultValue: byId<HTMLElement>("dtToTsResultValue"),
+  copyDtToTsMsBtn: byId<HTMLButtonElement>("copyDtToTsMsBtn"),
 
   pickerPopover: byId<HTMLElement>("dtPickerPopover"),
   calPrevYearBtn: byId<HTMLButtonElement>("calPrevYearBtn"),
@@ -452,6 +459,20 @@ function setPrecision(
 
 let liveTimer: number | null = null;
 
+function renderSplitValue(valueEl: HTMLElement, split: SplitDisplayValue): void {
+  const mainSpan = document.createElement("span");
+  mainSpan.className = "val-main";
+  mainSpan.textContent = split.main;
+  if (!split.sub) {
+    valueEl.replaceChildren(mainSpan);
+    return;
+  }
+  const subSpan = document.createElement("span");
+  subSpan.className = "val-sub";
+  subSpan.textContent = split.sub;
+  valueEl.replaceChildren(mainSpan, subSpan);
+}
+
 function renderLiveNow(forceRead = false): void {
   if ((!state.isPaused || forceRead) && !state.isPaused) {
     state.lastLiveNano = getNowNanoBigInt();
@@ -461,11 +482,17 @@ function renderLiveNow(forceRead = false): void {
   const zoned = getZonedParts(new Date(Number(epochSec) * 1000), state.timeZone);
   const formattedDt = formatDateTimeFromParts(zoned, subNano, state.unit);
 
-  el.nowTimestampValue.textContent = tsBigInt.toString();
-  el.nowTimestampBox.dataset.copyValue = tsBigInt.toString();
+  const tsSplit = splitTimestampDisplay(tsBigInt.toString(), state.unit);
+  renderSplitValue(el.nowTimestampValue, tsSplit);
+  el.nowTimestampBox.dataset.copyValue = tsSplit.copyFull;
+  el.copyNowTsMsBtn.dataset.copyValue = tsSplit.copyPrimary;
+  el.copyNowTsMsBtn.hidden = !tsSplit.sub;
 
-  el.nowDatetimeValue.textContent = formattedDt;
-  el.nowDatetimeBox.dataset.copyValue = formattedDt;
+  const dtSplit = splitDateTimeDisplay(formattedDt);
+  renderSplitValue(el.nowDatetimeValue, dtSplit);
+  el.nowDatetimeBox.dataset.copyValue = dtSplit.copyFull;
+  el.copyNowDtSecBtn.dataset.copyValue = dtSplit.copyPrimary;
+  el.copyNowDtSecBtn.hidden = !dtSplit.sub;
 }
 
 function startLiveClock(): void {
@@ -512,20 +539,32 @@ function fillAboveFromNow(): void {
 function setCopyBoxState(
   box: HTMLElement,
   valueEl: HTMLElement,
+  primaryBtn: HTMLButtonElement,
   res: ConversionResult,
-  emptyText: string
+  emptyText: string,
+  kind: "datetime" | "timestamp"
 ): void {
   box.classList.toggle("is-empty", Boolean(res.empty));
   box.classList.toggle("is-error", Boolean(res.error));
   if (res.empty) {
     valueEl.textContent = emptyText;
     delete box.dataset.copyValue;
+    delete primaryBtn.dataset.copyValue;
+    primaryBtn.hidden = true;
   } else if (res.error !== undefined) {
     valueEl.textContent = res.error;
     delete box.dataset.copyValue;
+    delete primaryBtn.dataset.copyValue;
+    primaryBtn.hidden = true;
   } else {
-    valueEl.textContent = res.value;
-    box.dataset.copyValue = res.value;
+    const split =
+      kind === "timestamp"
+        ? splitTimestampDisplay(res.value, state.unit)
+        : splitDateTimeDisplay(res.value);
+    renderSplitValue(valueEl, split);
+    box.dataset.copyValue = split.copyFull;
+    primaryBtn.dataset.copyValue = split.copyPrimary;
+    primaryBtn.hidden = !split.sub;
   }
 }
 
@@ -535,8 +574,10 @@ function convertTsToDt(): void {
   setCopyBoxState(
     el.tsToDtResultBox,
     el.tsToDtResultValue,
+    el.copyTsToDtSecBtn,
     res,
-    "等待输入时间戳"
+    "等待输入时间戳",
+    "datetime"
   );
 }
 
@@ -546,8 +587,10 @@ function convertDtToTs(): void {
   setCopyBoxState(
     el.dtToTsResultBox,
     el.dtToTsResultValue,
+    el.copyDtToTsMsBtn,
     res,
-    "等待输入日期时间"
+    "等待输入日期时间",
+    "timestamp"
   );
 }
 
@@ -596,11 +639,28 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
+const copyFeedbackTimers = new WeakMap<HTMLElement, number>();
+
+function flashCopiedState(target: HTMLElement, labelOverride?: { el: HTMLElement; original: string }): void {
+  const prev = copyFeedbackTimers.get(target);
+  if (prev !== undefined) window.clearTimeout(prev);
+  target.classList.add("is-copied");
+  if (labelOverride) labelOverride.el.textContent = "已复制";
+  const timer = window.setTimeout(() => {
+    target.classList.remove("is-copied");
+    if (labelOverride) labelOverride.el.textContent = labelOverride.original;
+    copyFeedbackTimers.delete(target);
+  }, 1100);
+  copyFeedbackTimers.set(target, timer);
+}
+
 function bindCopyBox(box: HTMLElement): void {
   const triggerCopy = (): void => {
     const val = box.dataset.copyValue;
     if (!val) return;
-    void copyText(val);
+    void copyText(val).then((ok) => {
+      if (ok) flashCopiedState(box);
+    });
   };
 
   box.addEventListener("click", triggerCopy);
@@ -608,6 +668,23 @@ function bindCopyBox(box: HTMLElement): void {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       triggerCopy();
+    }
+  });
+}
+
+function bindPrimaryCopyButton(btn: HTMLButtonElement): void {
+  const originalLabel = btn.textContent?.trim() || "复制";
+  btn.addEventListener("click", (event) => {
+    event.stopPropagation();
+    const val = btn.dataset.copyValue;
+    if (!val) return;
+    void copyText(val).then((ok) => {
+      if (ok) flashCopiedState(btn, { el: btn, original: originalLabel });
+    });
+  });
+  btn.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.stopPropagation();
     }
   });
 }
@@ -1146,6 +1223,10 @@ function bindEvents(): void {
   bindCopyBox(el.nowDatetimeBox);
   bindCopyBox(el.tsToDtResultBox);
   bindCopyBox(el.dtToTsResultBox);
+  bindPrimaryCopyButton(el.copyNowTsMsBtn);
+  bindPrimaryCopyButton(el.copyNowDtSecBtn);
+  bindPrimaryCopyButton(el.copyTsToDtSecBtn);
+  bindPrimaryCopyButton(el.copyDtToTsMsBtn);
 
   lukit.onEnter((ev: HostEnterEvent) => {
     if (ev.input && typeof ev.input.value === "string" && ev.input.value.trim()) {

@@ -29,13 +29,6 @@ export interface EdgeMetaEntry {
   horizontal: boolean;
 }
 
-export interface EdgeBounds {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
 export type EdgeWindowSpec = OpenPluginWindowOptions & {
   featureCode: string;
   shadow: boolean;
@@ -61,11 +54,6 @@ export interface ViewportImageLoader {
   observeNew(): void;
   disconnect(): void;
 }
-
-type ExtendedScreen = Screen & {
-  availLeft?: number;
-  availTop?: number;
-};
 
 export const NOTE_TYPES: readonly NoteType[] = ["text", "code", "link", "color", "image", "file"];
 
@@ -313,9 +301,38 @@ function formatRelativeTime(ts?: number): string {
   return `${Math.floor(diffSec / 86400)} 天前`;
 }
 
+type ScreenWithOffsets = Screen & {
+  availTop?: number;
+  top?: number;
+};
+
+/**
+ * 计算左右竖向独立窗口相对整个屏幕垂直居中所需的 offsetY（逻辑像素）。
+ * 宿主 layout.rs 默认在 work_area（扣除任务栏）内居中，导致底部存在任务栏时窗口距屏幕下沿比距屏幕上沿多出一个任务栏高度；
+ * 向下偏移 (bottomReserved - topReserved) / 2（并钳制在任务栏上方安全边距内）即可让窗口距屏幕上下边界严格等距。
+ */
+function computeScreenCenterOffsetY(heightPercent: number, margin: number): number {
+  if (typeof window === "undefined" || !window.screen) return 24;
+  const scr = window.screen as ScreenWithOffsets;
+  const fullH = Number.isFinite(scr.height) && scr.height > 240 ? scr.height : 0;
+  const availH = Number.isFinite(scr.availHeight) && scr.availHeight > 240 ? scr.availHeight : 0;
+  if (!fullH || !availH || availH >= fullH) return 0;
+
+  const scrTop = typeof scr.top === "number" && Number.isFinite(scr.top) ? scr.top : 0;
+  const availTop = typeof scr.availTop === "number" && Number.isFinite(scr.availTop) ? scr.availTop : scrTop;
+  const topReserved = Math.max(0, availTop - scrTop);
+  const bottomReserved = Math.max(0, fullH - availH - topReserved);
+  const idealShift = Math.round((bottomReserved - topReserved) / 2);
+
+  const winH = Math.round(availH * (heightPercent / 100));
+  const maxShift = Math.max(0, Math.floor((availH - winH) / 2) - margin);
+  return Math.max(-maxShift, Math.min(maxShift, idealShift));
+}
+
 export function buildEdgeWindowSpec(direction: EdgeDirection, pinned = false): EdgeWindowSpec {
   const dir: EdgeDirection = isEdgeDirection(direction) ? direction : "right";
   const isHoriz = EDGE_META[dir].horizontal;
+  const margin = 12;
   const base: EdgeWindowSpec = {
     pageId: EDGE_PAGE_ID,
     featureCode: EDGE_PAGE_ID,
@@ -324,7 +341,7 @@ export function buildEdgeWindowSpec(direction: EdgeDirection, pinned = false): E
     label: EDGE_WINDOW_LABEL,
     title: `剪切板 · ${EDGE_META[dir].label}`,
     anchor: dir,
-    margin: 12,
+    margin,
     transparent: true,
     shadow: false,
     alwaysOnTop: true,
@@ -334,35 +351,18 @@ export function buildEdgeWindowSpec(direction: EdgeDirection, pinned = false): E
     resizable: false,
     skipTaskbar: true,
     reusable: true,
+    focus: false,
   };
   if (isHoriz) {
-    return { ...base, widthPercent: 94, height: 268 };
+    return { ...base, widthPercent: 94, height: 268, offsetY: 0 };
   }
-  return { ...base, width: 356, heightPercent: 86 };
-}
-
-export function computeEdgeLogicalBounds(direction: EdgeDirection): EdgeBounds {
-  const dir: EdgeDirection = isEdgeDirection(direction) ? direction : "right";
-  const isHoriz = EDGE_META[dir].horizontal;
-  const scr: ExtendedScreen = window.screen;
-  const availLeft = typeof scr.availLeft === "number" && Number.isFinite(scr.availLeft) ? scr.availLeft : 0;
-  const availTop = typeof scr.availTop === "number" && Number.isFinite(scr.availTop) ? scr.availTop : 0;
-  const availW = Number.isFinite(scr.availWidth) && scr.availWidth > 320 ? scr.availWidth : 1920;
-  const availH = Number.isFinite(scr.availHeight) && scr.availHeight > 240 ? scr.availHeight : 1040;
-  const margin = 12;
-
-  if (isHoriz) {
-    const width = Math.max(320, Math.round(availW * 0.94));
-    const height = 268;
-    const x = Math.round(availLeft + (availW - width) / 2);
-    const y = dir === "top" ? Math.round(availTop + margin) : Math.round(availTop + availH - height - margin);
-    return { x, y, width, height };
-  }
-  const width = 356;
-  const height = Math.max(360, Math.round(availH * 0.86));
-  const x = dir === "left" ? Math.round(availLeft + margin) : Math.round(availLeft + availW - width - margin);
-  const y = Math.round(availTop + (availH - height) / 2);
-  return { x, y, width, height };
+  const heightPercent = 86;
+  return {
+    ...base,
+    width: 356,
+    heightPercent,
+    offsetY: computeScreenCenterOffsetY(heightPercent, margin),
+  };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

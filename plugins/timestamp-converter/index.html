@@ -118,7 +118,16 @@
             aria-label="点击复制转换后的日期时间"
           >
             <span class="value-text" id="tsToDtResultValue">等待输入时间戳</span>
-            <span class="copy-pill" aria-hidden="true">点击复制</span>
+            <button
+              type="button"
+              class="copy-primary-btn"
+              id="copyTsToDtSecBtn"
+              title="复制标准日期时间（YYYY-MM-DD HH:mm:ss）"
+              aria-label="标准复制（年月日 时分秒）"
+              hidden
+            >
+              标准复制
+            </button>
           </div>
         </div>
       </section>
@@ -190,7 +199,16 @@
             aria-label="点击复制转换后的时间戳"
           >
             <span class="value-text" id="dtToTsResultValue">等待输入日期时间</span>
-            <span class="copy-pill" aria-hidden="true">点击复制</span>
+            <button
+              type="button"
+              class="copy-primary-btn"
+              id="copyDtToTsMsBtn"
+              title="复制标准毫秒时间戳"
+              aria-label="标准复制（毫秒时间戳）"
+              hidden
+            >
+              标准复制
+            </button>
           </div>
         </div>
       </section>
@@ -227,7 +245,16 @@
             aria-label="点击复制当前时间戳"
           >
             <span class="value-text" id="nowTimestampValue">--</span>
-            <span class="copy-pill" aria-hidden="true">点击复制</span>
+            <button
+              type="button"
+              class="copy-primary-btn"
+              id="copyNowTsMsBtn"
+              title="复制标准毫秒时间戳"
+              aria-label="标准复制（当前毫秒时间戳）"
+              hidden
+            >
+              标准复制
+            </button>
           </div>
 
           <div class="io-arrow" aria-hidden="true">⇄</div>
@@ -241,7 +268,16 @@
             aria-label="点击复制当前日期时间"
           >
             <span class="value-text" id="nowDatetimeValue">--</span>
-            <span class="copy-pill" aria-hidden="true">点击复制</span>
+            <button
+              type="button"
+              class="copy-primary-btn"
+              id="copyNowDtSecBtn"
+              title="复制标准日期时间（YYYY-MM-DD HH:mm:ss）"
+              aria-label="标准复制（当前年月日 时分秒）"
+              hidden
+            >
+              标准复制
+            </button>
           </div>
         </div>
       </section>

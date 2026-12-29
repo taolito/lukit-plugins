@@ -222,6 +222,82 @@ export function buildTimeZoneOptions(
   return list;
 }
 
+export interface SplitDisplayValue {
+  main: string;
+  sub: string;
+  copyFull: string;
+  copyPrimary: string;
+}
+
+/**
+ * 时间戳展示拆分：优先展示毫秒时间戳（13位尺度）。
+ * - s（低于毫秒）：main 为秒时间戳，sub 为 "000"（弱化小字），copyPrimary 为毫秒时间戳。
+ * - ms：main 为毫秒时间戳，sub 为空，copyPrimary 为毫秒时间戳。
+ * - ns（高于毫秒）：main 为毫秒时间戳，sub 为低 6 位亚毫秒数字（弱化小字），copyPrimary 为毫秒时间戳。
+ */
+export function splitTimestampDisplay(rawTs: string, unit: TimeUnit): SplitDisplayValue {
+  const trimmed = rawTs.trim();
+  if (unit === "s") {
+    return {
+      main: trimmed,
+      sub: "000",
+      copyFull: trimmed,
+      copyPrimary: `${trimmed}000`,
+    };
+  }
+  if (unit === "ms") {
+    return {
+      main: trimmed,
+      sub: "",
+      copyFull: trimmed,
+      copyPrimary: trimmed,
+    };
+  }
+  const negative = trimmed.startsWith("-");
+  const digits = negative ? trimmed.slice(1) : trimmed;
+  if (digits.length <= 6) {
+    return {
+      main: negative ? "-0" : "0",
+      sub: digits.padStart(6, "0"),
+      copyFull: trimmed,
+      copyPrimary: "0",
+    };
+  }
+  const msPart = (negative ? "-" : "") + digits.slice(0, -6);
+  const subPart = digits.slice(-6);
+  return {
+    main: msPart,
+    sub: subPart,
+    copyFull: trimmed,
+    copyPrimary: msPart,
+  };
+}
+
+/**
+ * 日期时间展示拆分：优先展示 YYYY-MM-DD HH:mm:ss，毫秒/纳秒小数部分以弱化小字展示。
+ * copyPrimary 始终为 YYYY-MM-DD HH:mm:ss。
+ */
+export function splitDateTimeDisplay(formattedDt: string): SplitDisplayValue {
+  const trimmed = formattedDt.trim();
+  const dotIdx = trimmed.indexOf(".");
+  if (dotIdx === -1) {
+    return {
+      main: trimmed,
+      sub: "",
+      copyFull: trimmed,
+      copyPrimary: trimmed,
+    };
+  }
+  const main = trimmed.slice(0, dotIdx);
+  const sub = trimmed.slice(dotIdx);
+  return {
+    main,
+    sub,
+    copyFull: trimmed,
+    copyPrimary: main,
+  };
+}
+
 export function formatDateTimeFromParts(
   parts: ZonedParts,
   subNano: bigint,

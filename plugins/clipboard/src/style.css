@@ -118,7 +118,10 @@ html, body {
   background: transparent;
 }
 
-body.mode-main,
+body.mode-main {
+  background: var(--window-bg);
+}
+
 html:has(body.mode-edge),
 body.mode-edge {
   background: transparent;

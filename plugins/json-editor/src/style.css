@@ -7,7 +7,7 @@
   --radius-control: var(--r-ctrl);
   --radius-seg: var(--r-seg);
   --transition-fast: 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  --surface-bg: transparent;
+  --surface-bg: var(--window-bg);
   --pill-bg: var(--select-bg);
   --pill-highlight: var(--select-shadow);
   --popover-bg: var(--flyout-bg);

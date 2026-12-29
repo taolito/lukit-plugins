@@ -1,6 +1,8 @@
-/* Lukit Win11 24H2 / Fluent Design 2 共享视觉 Token（与宿主 src/styles/base.css 对齐） */
+/* Lukit Win11 24H2 / Fluent Design 2 共享视觉 Token（与宿主 src/styles/base.css 对齐）
+ * 注意：禁止在 :root 上声明 color-scheme，否则内嵌 iframe 与宿主 color-scheme 不一致时
+ * Chromium/WebView2 会强制将透明画布绘制为纯黑 #000000。
+ */
 :root {
-  color-scheme: dark;
   --font-sans: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI",
     "Microsoft YaHei UI", "PingFang SC", "Inter", system-ui, sans-serif;
   --font-mono: "Cascadia Code", "Cascadia Mono", Consolas, ui-monospace, monospace;
@@ -63,7 +65,6 @@
 
 :root[data-resolved-theme="light"],
 :root[data-theme="light"] {
-  color-scheme: light;
   --window-bg: rgba(244, 245, 247, 0.985);
   --layer-sub: rgba(255, 255, 255, 0.52);
   --card-bg: rgba(255, 255, 255, 0.84);
