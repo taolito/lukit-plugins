@@ -1,6 +1,6 @@
 {
   "name": "@lukit-plugins/clipboard",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "type": "module",
   "description": "融合多彩实体便签质感与 Fluent 2 柔雾美学的剪切板历史插件，支持主搜索栏直连检索、四边独立抽屉与钉住保窗直接粘贴。",
