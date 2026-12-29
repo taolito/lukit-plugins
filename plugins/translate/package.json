@@ -1,6 +1,6 @@
 {
   "name": "@lukit-plugins/translate",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "description": "极简双向自动翻译插件：在 Lukit 宿主输入框输入即译，内置 13 款国内外免费与付费 API，支持自定义母语/目标语言与密钥加密存储。",
