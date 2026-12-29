@@ -1,6 +1,6 @@
 {
   "name": "@lukit-plugins/calculator",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "private": true,
   "type": "module",
   "description": "Fluent 2 多行算式计算器，支持实时预览、Ctrl/Shift 多选求和，以及分隔数字一键转算式求和/求平均。",
