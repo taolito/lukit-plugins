@@ -1,6 +1,6 @@
 {
   "name": "@lukit-plugins/qrcode",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "private": true,
   "type": "module",
   "description": "二维码与文本双向转换，支持链接与原图文件匹配、点击选图及多屏框选截图解析",
